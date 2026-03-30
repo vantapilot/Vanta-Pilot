@@ -1,0 +1,387 @@
+{% extends "base.html" %}
+
+{% block title %}Business Settings{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+    <div>
+        <h1 class="text-2xl font-semibold text-slate-900">Business Settings</h1>
+        <p class="text-slate-500">Your details and logo used on invoices.</p>
+    </div>
+
+    {% if onboarding_notice %}
+    <div class="notice-ok">{{ onboarding_notice }}</div>
+    {% endif %}
+
+    {% if message %}
+    <div class="notice-ok">{{ message }}</div>
+    {% endif %}
+    {% if error %}
+    <div class="notice-err">{{ error }}</div>
+    {% endif %}
+
+    <section class="shell-card p-5">
+        <form method="post" action="/settings/business" enctype="multipart/form-data" class="space-y-4">
+            <details open class="border border-slate-200 rounded-lg">
+                <summary class="px-4 py-3 cursor-pointer font-medium text-slate-800 bg-slate-50">Business Identity</summary>
+                <div class="p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <input name="business_name" required placeholder="Business name" class="field" value="{{ profile.business_name or '' }}" />
+                    <input name="business_email" placeholder="Business email" class="field" value="{{ profile.business_email or '' }}" />
+                    <input name="business_phone" placeholder="Business phone" class="field" value="{{ profile.business_phone or '' }}" />
+                    <input name="vat_number" placeholder="VAT number" class="field" value="{{ profile.vat_number or '' }}" />
+                    <textarea name="business_address" rows="4" placeholder="Business address" class="field md:col-span-2">{{ profile.business_address or '' }}</textarea>
+                </div>
+            </details>
+
+            <details open class="border border-slate-200 rounded-lg">
+                <summary class="px-4 py-3 cursor-pointer font-medium text-slate-800 bg-slate-50">Banking Details</summary>
+                <div class="p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <input name="bank_name" placeholder="Bank" class="field" value="{{ banking_fields.bank_name or '' }}" />
+                    <input name="account_holder" placeholder="Account Holder" class="field" value="{{ banking_fields.account_holder or '' }}" />
+                    <input name="account_number" placeholder="Account Number" class="field" value="{{ banking_fields.account_number or '' }}" />
+                    <input name="branch_code" placeholder="Branch Code" class="field" value="{{ banking_fields.branch_code or '' }}" />
+                    <p class="text-xs text-slate-500 md:col-span-2">Reference is automatic and always uses the invoice number.</p>
+                </div>
+            </details>
+
+            <details class="border border-slate-200 rounded-lg">
+                <summary class="px-4 py-3 cursor-pointer font-medium text-slate-800 bg-slate-50">Branding</summary>
+                <div class="p-4 md:col-span-2">
+                    <label class="block text-sm text-slate-600 mb-1">Logo (PNG/JPG/GIF/WEBP)</label>
+                    <input type="file" name="logo_file" accept=".png,.jpg,.jpeg,.gif,.webp" class="field" />
+                    {% if profile.logo_web_path %}
+                    <div class="mt-3">
+                        <p class="text-xs text-slate-500 mb-2">Current logo:</p>
+                        <img src="{{ profile.logo_web_path }}" alt="Business logo" class="max-h-20 border border-slate-200 rounded p-2 bg-white">
+                    </div>
+                    {% endif %}
+                </div>
+            </details>
+
+            <details class="border border-slate-200 rounded-lg">
+                <summary class="px-4 py-3 cursor-pointer font-medium text-slate-800 bg-slate-50">Email Sending</summary>
+                <div class="p-4 space-y-4">
+                    <div class="border border-slate-200 rounded-lg p-3 bg-slate-50">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="text-sm">
+                                Gmail:
+                                {% if google_connected %}
+                                <span class="text-emerald-600 font-medium">Connected</span>
+                                {% if google_account_email %}<span class="text-slate-500">({{ google_account_email }})</span>{% endif %}
+                                {% else %}
+                                <span class="text-amber-600 font-medium">Not connected</span>
+                                {% endif %}
+                            </div>
+                            <div class="flex gap-2">
+                                {% if not google_connected %}
+                                <a href="/oauth/google/start" class="btn btn-primary">Connect Gmail</a>
+                                {% else %}
+                                <button
+                                    type="submit"
+                                    class="btn btn-muted"
+                                    formaction="/oauth/google/disconnect"
+                                    formmethod="post"
+                                >
+                                    Disconnect Gmail
+                                </button>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <p class="mt-2 text-xs text-slate-500">Recommended for Gmail users. Sends without storing SMTP passwords.</p>
+                    </div>
+
+                    <div class="border border-slate-200 rounded-lg p-4">
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <h3 class="text-sm font-semibold text-slate-900">Other Email Provider</h3>
+                                    <button
+                                        type="button"
+                                        id="smtpInfoButton"
+                                        class="inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-300 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                                        aria-haspopup="dialog"
+                                        aria-controls="smtpInfoModal"
+                                        aria-label="SMTP setup help"
+                                    >
+                                        i
+                                    </button>
+                                </div>
+                                <p class="mt-1 text-xs text-slate-500">Choose a provider first. We will fill in the email settings for common providers and only show SMTP details when you need them.</p>
+                            </div>
+                            <div class="text-sm">
+                                {% if smtp_authenticated %}
+                                <span class="text-emerald-600 font-medium">Connected for this session</span>
+                                {% else %}
+                                <span class="text-amber-600 font-medium">Not connected</span>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="mt-4 space-y-4">
+                            <div>
+                                <label for="smtpProvider" class="text-xs font-medium uppercase tracking-[0.12em] text-slate-500">Other email provider</label>
+                                <select name="smtp_provider" id="smtpProvider" class="field mt-2">
+                                    <option value="outlook" {% if smtp_provider == "outlook" %}selected{% endif %}>Outlook / Microsoft 365</option>
+                                    <option value="zoho" {% if smtp_provider == "zoho" %}selected{% endif %}>Zoho Mail</option>
+                                    <option value="icloud" {% if smtp_provider == "icloud" %}selected{% endif %}>iCloud Mail</option>
+                                    <option value="yahoo" {% if smtp_provider == "yahoo" %}selected{% endif %}>Yahoo Mail</option>
+                                    <option value="custom" {% if smtp_provider == "custom" %}selected{% endif %}>Other / Custom SMTP</option>
+                                </select>
+                                <p class="mt-2 text-xs text-slate-500">Gmail is handled separately above with Google Connect.</p>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                <input name="smtp_from_email" id="smtpFromEmail" placeholder="Email address" class="field" value="{{ profile.smtp_from_email or profile.business_email or '' }}" />
+                                <input name="smtp_username" id="smtpUsername" placeholder="Username or login email" class="field" value="{{ profile.smtp_username or '' }}" />
+                            </div>
+
+                            <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600" id="smtpPresetSummary">
+                                We will pre-fill the sending settings for your selected provider.
+                            </div>
+
+                            <div class="flex flex-col sm:flex-row gap-2">
+                                <input name="smtp_password_auth" type="password" placeholder="Password or app password" class="field sm:w-80" />
+                                <button
+                                    type="submit"
+                                    class="btn btn-primary"
+                                    formaction="/settings/business/smtp-auth"
+                                    formmethod="post"
+                                >
+                                    Connect Email
+                                </button>
+                                <button
+                                    type="button"
+                                    id="smtpAdvancedToggle"
+                                    class="btn btn-muted"
+                                    aria-expanded="false"
+                                >
+                                    Show Advanced SMTP
+                                </button>
+                                <button
+                                    type="submit"
+                                    class="btn btn-muted"
+                                    formaction="/settings/business/smtp-auth/clear"
+                                    formmethod="post"
+                                >
+                                    Clear SMTP Connection
+                                </button>
+                            </div>
+
+                            <div id="smtpAdvancedPanel" class="hidden rounded-xl border border-dashed border-slate-300 p-4">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div>
+                                        <p class="text-sm font-semibold text-slate-900">Advanced SMTP settings</p>
+                                        <p class="mt-1 text-xs text-slate-500">Only needed for custom providers or if your provider uses different server details.</p>
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">
+                                    <input name="smtp_server" id="smtpServer" placeholder="SMTP server" class="field" value="{{ profile.smtp_server or '' }}" />
+                                    <input name="smtp_port" id="smtpPort" type="number" min="1" max="65535" placeholder="SMTP port" class="field" value="{{ profile.smtp_port or 587 }}" />
+                                    <label class="inline-flex items-center gap-2 text-sm text-slate-700">
+                                        <input type="checkbox" name="smtp_use_tls" id="smtpUseTls" value="1" {% if smtp_use_tls %}checked{% endif %}>
+                                        <span>Use TLS</span>
+                                    </label>
+                                    <label class="inline-flex items-center gap-2 text-sm text-slate-700">
+                                        <input type="checkbox" name="smtp_use_ssl" id="smtpUseSsl" value="1" {% if smtp_use_ssl %}checked{% endif %}>
+                                        <span>Use SSL</span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                        <p class="mt-2 text-xs text-slate-500">Your password or app password is only used to connect this email for the current session and is never shown back to you.</p>
+                    </div>
+                </div>
+            </details>
+
+            <div>
+                <button type="submit" class="btn btn-primary">Save Business Profile</button>
+            </div>
+        </form>
+    </section>
+</div>
+
+<div id="smtpInfoModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4" role="dialog" aria-modal="true" aria-labelledby="smtpInfoTitle">
+    <div class="w-full max-w-2xl rounded-xl bg-white shadow-xl">
+        <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+            <div>
+                <h2 id="smtpInfoTitle" class="text-lg font-semibold text-slate-900">How to connect another email provider</h2>
+                <p class="text-sm text-slate-500">Use these details if you do not want to use Gmail Connect.</p>
+            </div>
+            <button type="button" id="smtpInfoCloseTop" class="text-slate-500 hover:text-slate-700" aria-label="Close SMTP help">Close</button>
+        </div>
+        <div class="space-y-4 px-5 py-4 text-sm text-slate-700">
+            <p>Most customers should start by choosing a provider, then entering only their email address and password or app password. Advanced SMTP fields are only needed for custom providers or unusual mail setups.</p>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div class="rounded-lg border border-slate-200 p-3">
+                    <p class="font-semibold text-slate-900">Gmail</p>
+                    <p>`smtp.gmail.com`</p>
+                    <p>Port `587` with TLS</p>
+                    <p>Often needs an app password</p>
+                </div>
+                <div class="rounded-lg border border-slate-200 p-3">
+                    <p class="font-semibold text-slate-900">Outlook / Microsoft 365</p>
+                    <p>`smtp.office365.com`</p>
+                    <p>Port `587` with TLS</p>
+                    <p>Use your mailbox email as the username</p>
+                </div>
+                <div class="rounded-lg border border-slate-200 p-3">
+                    <p class="font-semibold text-slate-900">Zoho Mail</p>
+                    <p>`smtp.zoho.com`</p>
+                    <p>Port `587` with TLS</p>
+                    <p>May require an app-specific password</p>
+                </div>
+                <div class="rounded-lg border border-slate-200 p-3">
+                    <p class="font-semibold text-slate-900">Custom domain email</p>
+                    <p>Ask your hosting provider for SMTP details</p>
+                    <p>Common providers include cPanel, Hostinger, Namecheap, and GoDaddy</p>
+                </div>
+            </div>
+            <div class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
+                If your normal password does not work, your provider probably requires an app password. This is common for Gmail, iCloud, Yahoo, and some Microsoft accounts.
+            </div>
+        </div>
+        <div class="flex justify-end border-t border-slate-200 px-5 py-4">
+            <button type="button" id="smtpInfoCloseBottom" class="btn btn-primary">Got it</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    const providerSelect = document.getElementById("smtpProvider");
+    const smtpServer = document.getElementById("smtpServer");
+    const smtpPort = document.getElementById("smtpPort");
+    const smtpUseTls = document.getElementById("smtpUseTls");
+    const smtpUseSsl = document.getElementById("smtpUseSsl");
+    const smtpUsername = document.getElementById("smtpUsername");
+    const smtpFromEmail = document.getElementById("smtpFromEmail");
+    const smtpSummary = document.getElementById("smtpPresetSummary");
+    const smtpAdvancedPanel = document.getElementById("smtpAdvancedPanel");
+    const smtpAdvancedToggle = document.getElementById("smtpAdvancedToggle");
+    const modal = document.getElementById("smtpInfoModal");
+    const openButton = document.getElementById("smtpInfoButton");
+    const closeButtons = [
+      document.getElementById("smtpInfoCloseTop"),
+      document.getElementById("smtpInfoCloseBottom"),
+    ];
+
+    const presets = {
+      gmail: { server: "smtp.gmail.com", port: "587", tls: true, ssl: false, label: "Gmail preset selected. SMTP server, port, and security settings will be filled in automatically." },
+      outlook: { server: "smtp.office365.com", port: "587", tls: true, ssl: false, label: "Outlook preset selected. We will use Microsoft 365 SMTP settings automatically." },
+      zoho: { server: "smtp.zoho.com", port: "587", tls: true, ssl: false, label: "Zoho preset selected. Only your email address and password or app password are usually needed." },
+      icloud: { server: "smtp.mail.me.com", port: "587", tls: true, ssl: false, label: "iCloud preset selected. This commonly requires an app-specific password." },
+      yahoo: { server: "smtp.mail.yahoo.com", port: "587", tls: true, ssl: false, label: "Yahoo preset selected. This commonly requires an app-specific password." },
+      custom: { label: "Custom provider selected. Open Advanced SMTP to enter your own server, port, and TLS or SSL settings." },
+    };
+
+    const domainProviders = {
+      "gmail.com": "gmail",
+      "googlemail.com": "gmail",
+      "outlook.com": "outlook",
+      "hotmail.com": "outlook",
+      "live.com": "outlook",
+      "msn.com": "outlook",
+      "zoho.com": "zoho",
+      "zohomail.com": "zoho",
+      "zoho.eu": "zoho",
+      "zoho.in": "zoho",
+      "icloud.com": "icloud",
+      "yahoo.com": "yahoo",
+      "ymail.com": "yahoo",
+    };
+
+    let advancedManuallyOpen = false;
+
+    function syncUsernameFromEmail() {
+      if (!smtpUsername || !smtpFromEmail) return;
+      if (!smtpUsername.value.trim() || smtpUsername.value.trim() === smtpUsername.dataset.lastAutoValue) {
+        smtpUsername.value = smtpFromEmail.value.trim();
+        smtpUsername.dataset.lastAutoValue = smtpUsername.value.trim();
+      }
+    }
+
+    function setAdvancedVisible(visible) {
+      if (!smtpAdvancedPanel || !smtpAdvancedToggle) return;
+      smtpAdvancedPanel.classList.toggle("hidden", !visible);
+      smtpAdvancedToggle.textContent = visible ? "Hide Advanced SMTP" : "Show Advanced SMTP";
+      smtpAdvancedToggle.setAttribute("aria-expanded", visible ? "true" : "false");
+    }
+
+    function applyPreset() {
+      if (!providerSelect) return;
+      const preset = presets[providerSelect.value];
+      if (preset && preset.server) {
+        smtpServer.value = preset.server;
+        smtpPort.value = preset.port;
+        smtpUseTls.checked = preset.tls;
+        smtpUseSsl.checked = preset.ssl;
+      }
+      syncUsernameFromEmail();
+      if (smtpSummary && preset) {
+        smtpSummary.textContent = preset.label;
+      }
+      setAdvancedVisible(providerSelect.value === "custom" || advancedManuallyOpen);
+    }
+
+    function inferProviderFromEmail() {
+      if (!providerSelect || !smtpFromEmail) return;
+      const email = smtpFromEmail.value.trim().toLowerCase();
+      const parts = email.split("@");
+      if (parts.length !== 2) return;
+      const inferred = domainProviders[parts[1]];
+      if (!inferred || inferred === "gmail" || providerSelect.value !== "custom") return;
+      providerSelect.value = inferred;
+      applyPreset();
+    }
+
+    function openModal() {
+      if (!modal) return;
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeModal() {
+      if (!modal) return;
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    if (providerSelect) {
+      providerSelect.addEventListener("change", () => {
+        if (providerSelect.value === "custom") {
+          advancedManuallyOpen = true;
+        }
+        applyPreset();
+      });
+    }
+    if (smtpAdvancedToggle) {
+      smtpAdvancedToggle.addEventListener("click", () => {
+        advancedManuallyOpen = smtpAdvancedPanel.classList.contains("hidden");
+        setAdvancedVisible(advancedManuallyOpen || providerSelect.value === "custom");
+      });
+    }
+    if (smtpFromEmail) {
+      smtpFromEmail.addEventListener("input", syncUsernameFromEmail);
+      smtpFromEmail.addEventListener("blur", inferProviderFromEmail);
+    }
+    if (openButton) {
+      openButton.addEventListener("click", openModal);
+    }
+    closeButtons.forEach((button) => {
+      if (button) {
+        button.addEventListener("click", closeModal);
+      }
+    });
+    if (modal) {
+      modal.addEventListener("click", (event) => {
+        if (event.target === modal) {
+          closeModal();
+        }
+      });
+    }
+    applyPreset();
+  })();
+</script>
+{% endblock %}
